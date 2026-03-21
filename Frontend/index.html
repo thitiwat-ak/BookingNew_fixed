@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจองห้องประชุมออนไลน์</title>
+    <link rel="stylesheet" href="Css/style.css">
+    <style>
+        /* ปุ่มสำหรับ guest */
+        .btn-guest {
+            width: 100%;
+            padding: 10px;
+            background: #94a3b8;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            margin-top: 8px;
+        }
+        .btn-guest:hover { background: #64748b; }
+
+        /* ดัน content ลงมาไม่ให้ navbar บัง */
+        .container {
+            padding-top: 80px;
+        }
+
+        /* guest navbar */
+        #guest-nav {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 1000;
+            background: var(--nav-bg, #1e293b);
+            padding: 0 24px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        #guest-nav .logo { color: white; font-size: 1.2rem; font-weight: bold; }
+        #guest-nav .logo span { color: #3b82f6; }
+        #guest-nav .guest-menu { display: flex; gap: 10px; }
+        #guest-nav .btn-login {
+            padding: 8px 20px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.95rem;
+        }
+        #guest-nav .btn-login:hover { background: #2563eb; }
+        #guest-nav .btn-register {
+            padding: 8px 20px;
+            background: transparent;
+            color: white;
+            border: 1px solid white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.95rem;
+        }
+        #guest-nav .btn-register:hover { background: rgba(255,255,255,0.1); }
+    </style>
+</head>
+<body>
+
+    
+    <nav id="guest-nav" class="hidden">
+        <div class="logo">🏢 MARKX<span>MEETINGROOM</span></div>
+        <div class="guest-menu">
+            <button class="btn-register" onclick="showPage('register-page')">สมัครสมาชิก</button>
+            <button class="btn-login"    onclick="showPage('login-page')">เข้าสู่ระบบ</button>
+        </div>
+    </nav>
+
+    <nav id="main-nav" class="hidden">
+        <div class="nav-container">
+            <div class="logo">🏢 MARKX<span>MEETINGROOM</span></div>
+            <div class="menu">
+                <button onclick="showPage('dashboard')">หน้าแรก</button>
+                <button onclick="showPage('my-bookings')">การจองของฉัน</button>
+                <button onclick="editProfile()">👤 โปรไฟล์</button>
+                <button class="btn-logout" onclick="logout()">ออกจากระบบ</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+
+        
+        <section id="login-page" class="page hidden">
+            <div class="auth-box">
+                <h2>MARKXMEETINGROOM</h2>
+                <p>กรุณาเข้าสู่ระบบเพื่อจัดการการจอง</p>
+                <div class="input-group">
+                    <input type="text"     id="login-username" placeholder="ชื่อผู้ใช้งาน หรือ Email">
+                    <input type="password" id="login-password" placeholder="รหัสผ่าน">
+                </div>
+                <button class="btn-primary" onclick="handleLogin()">เข้าสู่ระบบ</button>
+                <p style="margin-top:20px;font-size:0.9rem;">
+                    ยังไม่มีบัญชี? <a href="#" onclick="showPage('register-page')" style="color:var(--accent);">สมัครสมาชิกที่นี่</a>
+                </p>
+            </div>
+        </section>
+
+       
+        <section id="register-page" class="page hidden">
+            <div class="auth-box">
+                <h2>สมัครสมาชิก</h2>
+                <p>สร้างบัญชีใหม่เพื่อเริ่มจองห้องประชุม</p>
+                <div class="input-group">
+                    <input type="text"     id="reg-username" placeholder="ชื่อผู้ใช้งาน (ภาษาอังกฤษ)">
+                    <input type="password" id="reg-password" placeholder="รหัสผ่าน">
+                    <input type="text"     id="reg-fullname" placeholder="ชื่อ-นามสกุลจริง">
+                    <input type="email"    id="reg-email"    placeholder="Email (สำหรับรับการแจ้งเตือน)">
+                </div>
+                <button class="btn-primary" onclick="handleRegister()">สมัครสมาชิก</button>
+                <p style="margin-top:20px;font-size:0.9rem;">
+                    มีบัญชีอยู่แล้ว? <a href="#" onclick="showPage('login-page')" style="color:var(--accent);">กลับไปหน้าเข้าสู่ระบบ</a>
+                </p>
+            </div>
+        </section>
+
+        <!-- หน้า Dashboard (แสดงห้อง) — แสดงทั้ง guest และ user -->
+        <section id="dashboard" class="page hidden">
+            <div class="page-header">
+                <h1>เลือกห้องที่ต้องการเพื่อดูรายละเอียดและจองช่วงเวลา</h1>
+            </div>
+            <div id="rooms-grid" class="grid"></div>
+        </section>
+
+        <!-- หน้าประวัติการจอง -->
+        <section id="my-bookings" class="page hidden">
+            <div class="page-header">
+                <h1>ประวัติการจองของคุณ</h1>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ห้องประชุม</th>
+                            <th>วันเวลาเริ่ม</th>
+                            <th>วันเวลาสิ้นสุด</th>
+                            <th>สถานะ</th>
+                            <th>ดำเนินการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bookings-list"></tbody>
+                </table>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- MODAL จองห้อง -->
+    <div id="booking-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="target-room-name">ระบุช่วงเวลาการจอง</h2>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>เวลาเริ่มจอง:</label>
+                    <input type="datetime-local" id="start-time">
+                </div>
+                <div class="form-group">
+                    <label>เวลาสิ้นสุด:</label>
+                    <input type="datetime-local" id="end-time">
+                </div>
+                <div id="conflict-alert" class="alert-danger hidden">
+                    ⚠️ ช่วงเวลานี้มีการจองแล้ว กรุณาเลือกเวลาใหม่
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeModal()">ยกเลิก</button>
+                <button class="btn-primary"   onclick="submitBooking()">ยืนยันการจอง</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="Js/api.js"></script>
+    <script src="Js/pages/auth.js"></script>
+    <script src="Js/pages/rooms.js"></script>
+    <script src="Js/pages/bookings.js"></script>
+    <script src="Js/app.js"></script>
+
+</body>
+</html>
